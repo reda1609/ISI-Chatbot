@@ -1,0 +1,54 @@
+{
+  "institute_profile": {
+    "name_ar": "معهد نظم المعلومات للقوات المسلحة",
+    "name_en": "Information Systems Institute (ISI) - Egyptian Armed Forces",
+    "website": "https://www.isi.com.eg/"
+  },
+  "location_and_contact": {
+    "main_address": "Ahmed Tayseer St, Al Golf, Nasr City, Cairo (near Koleyet El-Banat, across from Tiba Outlet Mall)",
+    "other_branches": "لا يوجد فروع أخري",
+    "phones": [
+      "02 22601406",
+      "02 24040059"
+    ],
+    "whatsapp": "+20 12 71251849",
+    "social_media": {
+      "facebook": {
+        "page name": "معهد نظم المعلومات للقوات المسلحة",
+        "page link": "https://www.facebook.com/isi.gov.eg"
+      }
+    }
+  },
+  "working_hours": {
+    "registration_office_days": "من السبت إلى الخميس",
+    "registration_office_hours": "من 8:00 صباحاً حتى 5:00 ظهراً",
+    "weekly_off_days": "الجمعه"
+  },
+  "registration_and_booking": {
+    "booking_methods": [
+      "الحجز المباشر بمقر المعهد بمدينة نصر (مكتب الدورات المسائية)"
+    ],
+    "steps": [
+      "اختيار الدورة المناسبة ومراجعة المتطلبات المسبقة إن وجدت.",
+      "التأكد من مواعيد الدفعة القادمة وتوافر أماكن عبر الاتصال بالمعهد أو زيارة مقر الحجز.",
+      "إحضار الأوراق المطلوبة واستيفاء استمارة التسجيل.",
+      "سداد رسوم الدورة واستلام إيصال الحجز وموعد بدء المحاضرات."
+    ],
+    "required_documents": {
+      "civilians": [
+        "أصل بطاقة الرقم القومي سارية (وصورة منها)",
+        ""
+      ],
+      "military_and_police": [
+        "أصل كارنيه العمل / إثبات الشخصية العسكري أو الشرطي",
+        "بطاقة الرقم القومي",
+        ""
+      ]
+    }
+  },
+  "policies_and_rules": {
+    "attendance_policy": "",
+    "refund_and_cancellation": "",
+    "entry_and_security_rules": "إحضار بطاقة الرقم القومي عند البوابة"
+  }
+}
