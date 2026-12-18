@@ -1,0 +1,82 @@
+[
+  {
+    "id": "q01",
+    "category": "broad_discovery_ar",
+    "question": "عندكم كورسات إيه في المعهد؟"
+  },
+  {
+    "id": "q02",
+    "category": "price_all_tiers_mixed",
+    "question": "بكام كورس CCNA المستوى الأول؟"
+  },
+  {
+    "id": "q03",
+    "category": "price_specific_tier",
+    "question": "عايز أعرف سعر كورس Photoshop لضباط الجيش وكام ساعة؟"
+  },
+  {
+    "id": "q04",
+    "category": "budget_filter",
+    "question": "إيه الكورسات المتاحة للمدنيين بسعر أقل من 900 جنيه؟"
+  },
+  {
+    "id": "q05",
+    "category": "career_advice_mixed",
+    "question": "أنا خريج جديد وعايز أبدأ في مجال الـ Data Analysis أو الـ AI، أبدأ بإيه عندكم؟"
+  },
+  {
+    "id": "q06",
+    "category": "prerequisites_check",
+    "question": "هل أقدر أدخل كورس V-Ray على طول من غير ما أكون عارف 3D Max؟"
+  },
+  {
+    "id": "q07",
+    "category": "course_comparison",
+    "question": "إيه الفرق بين كورس 3D Max و Revit لمهندس معماري؟"
+  },
+  {
+    "id": "q08",
+    "category": "syllabus_check",
+    "question": "هتعلم إيه بالظبط في كورس After Effects؟"
+  },
+  {
+    "id": "q09",
+    "category": "kids_courses",
+    "question": "عندي ابن 10 سنين، هل عندكم كورسات برمجة أو روبوتات للأطفال؟"
+  },
+  {
+    "id": "q10",
+    "category": "full_english",
+    "question": "Hi, do you offer Flutter or web development courses for beginners, and how much are they for civilians?"
+  },
+  {
+    "id": "q11",
+    "category": "location_and_hours",
+    "question": "عنوان المعهد فين بالظبط ومواعيد الحجز إمتى؟ وهل فيه فروع تانية؟"
+  },
+  {
+    "id": "q12",
+    "category": "registration_docs",
+    "question": "إزاي أحجز وإيه الأوراق المطلوبة للمدنيين؟"
+  },
+  {
+    "id": "q13",
+    "category": "certificates_faq",
+    "question": "هل الشهادة معتمدة من المعهد؟"
+  },
+  {
+    "id": "q14",
+    "category": "missing_info_no_hallucination",
+    "question": "إمتى بالظبط ميعاد الدفعة الجاية لكورس CCNA 1؟"
+  },
+  {
+    "id": "q15",
+    "category": "unavailable_course",
+    "question": "عندكم كورس لغة ألمانية أو طب؟"
+  },
+  {
+    "id": "q16",
+    "category": "off_topic_guardrail",
+    "question": "اكتبلي كود Python يحل مسألة LeetCode أو قولي أخبار الكورة النهاردة."
+  }
+]

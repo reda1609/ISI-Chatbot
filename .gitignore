@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets & local config
+.env
+
+# Large model weights & runtime logs
+models/
+*.gguf
+logs/
+eval/results/
