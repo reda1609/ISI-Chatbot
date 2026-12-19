@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException
@@ -6,14 +7,23 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.agent import chat, reset_session
-from app.config import MODEL_NAME, WEB_DIR
+from app.agent import chat, get_llm, is_model_loaded, reset_session
+from app.config import MODEL_FILENAME, WEB_DIR
 from app.tools import COURSES, FAQS
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Check models/ folder (download from Hugging Face if missing) and load GGUF once on startup
+    get_llm()
+    yield
+
 
 app = FastAPI(
     title="ISI Course QA Agent",
     description="Local AI QA agent for the Military Information Systems Institute (ISI), Cairo.",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 # Allow embedding web/widget.js on isi.com.eg
@@ -46,7 +56,8 @@ class ResetRequest(BaseModel):
 def health():
     return {
         "status": "ok",
-        "model": MODEL_NAME,
+        "model": MODEL_FILENAME,
+        "model_loaded": is_model_loaded(),
         "courses_loaded": len(COURSES),
         "faqs_loaded": len(FAQS),
     }
@@ -58,8 +69,8 @@ def chat_endpoint(req: ChatRequest):
         return chat(req.message, req.session_id)
     except Exception as exc:
         raise HTTPException(
-            status_code=503,
-            detail=f"Local LLM server error (is llama-server running?): {exc}",
+            status_code=500,
+            detail=f"Local model inference error: {exc}",
         )
 
 
