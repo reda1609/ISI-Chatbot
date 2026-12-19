@@ -508,6 +508,7 @@ async def chat_stream_async(
             if parsed_calls:
                 first_tool = parsed_calls[0].get("function", {}).get("name", "")
                 status_text = _TOOL_STATUS_AR.get(first_tool, "جاري البحث في بيانات المعهد...")
+                yield {"type": "clear"}
                 yield {"type": "status", "text": status_text}
 
                 messages.append(
@@ -603,6 +604,7 @@ def chat_stream(user_message: str, session_id: Optional[str] = None) -> Iterator
         if parsed_calls:
             first_tool = parsed_calls[0].get("function", {}).get("name", "")
             status_text = _TOOL_STATUS_AR.get(first_tool, "جاري البحث في بيانات المعهد...")
+            yield {"type": "clear"}
             yield {"type": "status", "text": status_text}
 
             messages.append(
@@ -646,7 +648,9 @@ def chat(user_message: str, session_id: Optional[str] = None) -> Dict[str, Any]:
     tokens: List[str] = []
     done_meta: Dict[str, Any] = {}
     for event in chat_stream(user_message, session_id):
-        if event["type"] == "token":
+        if event["type"] == "clear":
+            tokens.clear()
+        elif event["type"] == "token":
             tokens.append(event["text"])
         elif event["type"] == "done":
             done_meta = event

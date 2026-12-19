@@ -277,7 +277,11 @@
           if (!line.trim()) continue;
           const evt = JSON.parse(line);
 
-          if (evt.type === "status" && !receivedAnyToken) {
+          if (evt.type === "clear") {
+            receivedAnyToken = false;
+            botEl.classList.add("status");
+            botEl.textContent = "";
+          } else if (evt.type === "status" && !receivedAnyToken) {
             botEl.classList.add("status");
             botEl.textContent = evt.text;
           } else if (evt.type === "token") {
