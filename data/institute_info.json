@@ -5,7 +5,8 @@
     "website": "https://www.isi.com.eg/"
   },
   "location_and_contact": {
-    "main_address": "Ahmed Tayseer St, Al Golf, Nasr City, Cairo (near Koleyet El-Banat, across from Tiba Outlet Mall)",
+    "main_address_ar": "شارع أحمد تيسير، أرض الجولف، مدينة نصر، القاهرة (بالقرب من كلية البنات، أمام طيبة أوتلت مول)",
+    "main_address_en": "Ahmed Tayseer St, Al Golf, Nasr City, Cairo (near Koleyet El-Banat, across from Tiba Outlet Mall)",
     "other_branches": "لا يوجد فروع أخري",
     "phones": [
       "02 22601406",

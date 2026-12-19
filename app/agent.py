@@ -37,6 +37,20 @@ from app.tools import TOOL_SCHEMAS, execute_tool
 
 _THINK_TAG_RE = re.compile(r"<think>.*?</think>\s*", flags=re.DOTALL)
 _TOOL_CALL_TAG_RE = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", flags=re.DOTALL)
+_ARABIC_CHAR_RE = re.compile(r"[\u0600-\u06FF]")
+_LATIN_CHAR_RE = re.compile(r"[A-Za-z]")
+
+
+def _system_prompt_for_message(user_message: str) -> str:
+    """Enforce 100% English replies when the user writes purely in English (even after Arabic tool JSON)."""
+    if _LATIN_CHAR_RE.search(user_message) and not _ARABIC_CHAR_RE.search(user_message):
+        return (
+            f"{SYSTEM_PROMPT}\n"
+            "CRITICAL OVERRIDE FOR THIS TURN: The user's message is in English. "
+            "You MUST reply 100% in English (translate Arabic tool results to English, "
+            "except keep the fixed office name 'مكتب الدورات المسائية' untranslated)."
+        )
+    return SYSTEM_PROMPT
 
 _TOOL_STATUS_AR = {
     "list_domains": "جاري عرض المجالات المتاحة في المعهد...",
@@ -459,7 +473,9 @@ async def chat_stream_async(
 
     ensure_model_ready(preload=False)
 
-    messages: List[Dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages: List[Dict[str, Any]] = [
+        {"role": "system", "content": _system_prompt_for_message(user_message)}
+    ]
     messages.extend(_get_history(sid))
     messages.append({"role": "user", "content": user_message})
 
@@ -555,7 +571,9 @@ def chat_stream(user_message: str, session_id: Optional[str] = None) -> Iterator
 
     ensure_model_ready(preload=False)
 
-    messages: List[Dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages: List[Dict[str, Any]] = [
+        {"role": "system", "content": _system_prompt_for_message(user_message)}
+    ]
     messages.extend(_get_history(sid))
     messages.append({"role": "user", "content": user_message})
 

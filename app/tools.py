@@ -108,20 +108,36 @@ def _is_kids_course(course: Dict[str, Any]) -> bool:
     return "للاطفال" in text or "اطفال" in text
 
 
-def _format_compact_course(course: Dict[str, Any], pricing_tier: Optional[str] = None) -> Dict[str, Any]:
-    pricing = course.get("pricing", {})
+def _format_pricing(pricing: Dict[str, Any], pricing_tier: Optional[str] = None) -> Dict[str, Any]:
+    if not pricing:
+        return {}
     if pricing_tier and pricing_tier in pricing:
-        price_out: Any = {pricing_tier: pricing[pricing_tier], "currency": "EGP"}
-    else:
-        price_out = pricing
+        return {TIER_LABELS[pricing_tier]: pricing[pricing_tier], "currency": "EGP"}
 
+    values = [v for v in pricing.values() if v is not None]
+    if values and len(set(values)) == 1:
+        return {
+            "سعر موحد لجميع الفئات (مدنيون، ضباط شرطة، أسر ضباط، ضباط جيش - بدون خصم إضافي)": values[0],
+            "currency": "EGP",
+        }
+
+    formatted = {
+        TIER_LABELS.get(k, k): v
+        for k, v in pricing.items()
+        if v is not None
+    }
+    formatted["currency"] = "EGP"
+    return formatted
+
+
+def _format_compact_course(course: Dict[str, Any], pricing_tier: Optional[str] = None) -> Dict[str, Any]:
     return {
         "course_id": course.get("course_id"),
         "title": course.get("title"),
         "domain": course.get("domain"),
         "difficulty": course.get("difficulty"),
         "duration_hours": course.get("duration_hours"),
-        "pricing_egp": price_out,
+        "pricing_egp": _format_pricing(course.get("pricing", {}), pricing_tier),
     }
 
 
@@ -271,6 +287,8 @@ def get_course_details(
 
         if match:
             cleaned = _clean_empty(match)
+            if "pricing" in cleaned:
+                cleaned["pricing_egp"] = _format_pricing(cleaned.pop("pricing"))
             if not include_modules:
                 cleaned.pop("modules", None)
             results.append(cleaned)
