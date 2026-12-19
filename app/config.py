@@ -19,16 +19,17 @@ CHAT_LOG_FILE = LOGS_DIR / "chats.jsonl"
 # Ollama server & model settings
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "isi-qwen3.5")
+OLLAMA_KEEP_ALIVE = os.getenv("OLLAMA_KEEP_ALIVE", "30m")
 MODEL_NAME = OLLAMA_MODEL
 
 # Local GGUF fallback / Hugging Face auto-download into models/
 MODEL_REPO_ID = os.getenv("MODEL_REPO_ID", "unsloth/Qwen3.5-4B-GGUF")
 MODEL_FILENAME = os.getenv("MODEL_FILENAME", "Qwen3.5-4B-Q4_K_M.gguf")
 
-# Generation settings (tuned for 8GB RAM laptops)
+# Generation settings (tuned for 8GB RAM laptops & strict factual accuracy)
 N_CTX = int(os.getenv("N_CTX", "4096"))
-TEMPERATURE = float(os.getenv("TEMPERATURE", "0.3"))
-MAX_TOKENS = int(os.getenv("MAX_TOKENS", "768"))
+TEMPERATURE = float(os.getenv("TEMPERATURE", "0.1"))
+MAX_TOKENS = int(os.getenv("MAX_TOKENS", "350"))
 ENABLE_THINKING = os.getenv("ENABLE_THINKING", "false").strip().lower() == "true"
 REQUEST_TIMEOUT_SECONDS = float(os.getenv("REQUEST_TIMEOUT_SECONDS", "180"))
 

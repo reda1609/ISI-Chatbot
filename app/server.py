@@ -1,21 +1,29 @@
+import json
 from contextlib import asynccontextmanager
 from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.agent import chat, ensure_model_ready, is_model_ready, reset_session
+from app.agent import (
+    chat,
+    chat_stream_async,
+    ensure_model_ready,
+    is_model_preloaded,
+    is_model_ready,
+    reset_session,
+)
 from app.config import OLLAMA_MODEL, WEB_DIR
 from app.tools import COURSES, FAQS
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Verify Ollama is running and register/import local GGUF (or pull) on startup
-    ensure_model_ready()
+    # Register/import model if needed AND preload into GPU/RAM so first message is fast
+    ensure_model_ready(preload=True)
     yield
 
 
@@ -57,6 +65,7 @@ def health():
         "status": "ok",
         "model": OLLAMA_MODEL,
         "model_ready": is_model_ready(),
+        "model_preloaded": is_model_preloaded(),
         "courses_loaded": len(COURSES),
         "faqs_loaded": len(FAQS),
     }
@@ -71,6 +80,25 @@ def chat_endpoint(req: ChatRequest):
             status_code=503,
             detail=f"Ollama inference error (is Ollama running?): {exc}",
         )
+
+
+@app.post("/chat/stream")
+async def chat_stream_endpoint(req: ChatRequest):
+    async def event_generator():
+        try:
+            async for event in chat_stream_async(req.message, req.session_id):
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        except Exception as exc:
+            yield json.dumps(
+                {"type": "error", "text": f"Ollama inference error: {exc}"},
+                ensure_ascii=False,
+            ) + "\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.post("/reset")

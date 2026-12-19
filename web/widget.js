@@ -114,6 +114,10 @@
       border: 1px solid #e2e8f0;
       border-bottom-left-radius: 4px;
     }
+    .isi-msg.status {
+      color: #64748b;
+      font-style: italic;
+    }
     .isi-chips {
       display: flex;
       flex-wrap: wrap;
@@ -241,27 +245,60 @@
     inputEl.value = "";
 
     addMessage(clean, "user");
-    const loadingEl = addMessage("جاري الكتابة...", "bot");
+    const botEl = addMessage("جاري الاتصال...", "bot");
+    botEl.classList.add("status");
+
+    let receivedAnyToken = false;
 
     try {
-      const res = await fetch(`${API_BASE}/chat`, {
+      const res = await fetch(`${API_BASE}/chat/stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: clean, session_id: sessionId }),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.detail || "Server error");
+      if (!res.ok || !res.body) {
+        throw new Error("Server error");
       }
 
-      if (data.session_id) {
-        sessionId = data.session_id;
-        localStorage.setItem(STORAGE_KEY, sessionId);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const evt = JSON.parse(line);
+
+          if (evt.type === "status" && !receivedAnyToken) {
+            botEl.classList.add("status");
+            botEl.textContent = evt.text;
+          } else if (evt.type === "token") {
+            if (!receivedAnyToken) {
+              receivedAnyToken = true;
+              botEl.classList.remove("status");
+              botEl.textContent = "";
+            }
+            botEl.textContent += evt.text;
+          } else if (evt.type === "done" && evt.session_id) {
+            sessionId = evt.session_id;
+            localStorage.setItem(STORAGE_KEY, sessionId);
+          } else if (evt.type === "error") {
+            throw new Error(evt.text || "Stream error");
+          }
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
       }
-      loadingEl.textContent = data.reply;
     } catch (err) {
-      loadingEl.textContent =
+      botEl.classList.remove("status");
+      botEl.textContent =
         "عذراً، تعذر الاتصال بالخادم حالياً. يرجى التأكد من تشغيل الخادم المحلي والمحاولة مرة أخرى.";
     } finally {
       isSending = false;
