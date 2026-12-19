@@ -7,15 +7,15 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.agent import chat, get_llm, is_model_loaded, reset_session
-from app.config import MODEL_FILENAME, WEB_DIR
+from app.agent import chat, ensure_model_ready, is_model_ready, reset_session
+from app.config import OLLAMA_MODEL, WEB_DIR
 from app.tools import COURSES, FAQS
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Check models/ folder (download from Hugging Face if missing) and load GGUF once on startup
-    get_llm()
+    # Verify Ollama is running and register/import local GGUF (or pull) on startup
+    ensure_model_ready()
     yield
 
 
@@ -26,7 +26,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Allow embedding web/widget.js on isi.com.eg
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -56,8 +55,8 @@ class ResetRequest(BaseModel):
 def health():
     return {
         "status": "ok",
-        "model": MODEL_FILENAME,
-        "model_loaded": is_model_loaded(),
+        "model": OLLAMA_MODEL,
+        "model_ready": is_model_ready(),
         "courses_loaded": len(COURSES),
         "faqs_loaded": len(FAQS),
     }
@@ -69,8 +68,8 @@ def chat_endpoint(req: ChatRequest):
         return chat(req.message, req.session_id)
     except Exception as exc:
         raise HTTPException(
-            status_code=500,
-            detail=f"Local model inference error: {exc}",
+            status_code=503,
+            detail=f"Ollama inference error (is Ollama running?): {exc}",
         )
 
 

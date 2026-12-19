@@ -1,14 +1,14 @@
 import json
 import re
-import threading
+import subprocess
 import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import httpx
 from huggingface_hub import hf_hub_download
-from llama_cpp import Llama
 
 from app.config import (
     CHAT_LOG_FILE,
@@ -23,8 +23,9 @@ from app.config import (
     MODEL_REPO_ID,
     MODELS_DIR,
     N_CTX,
-    N_GPU_LAYERS,
-    N_THREADS,
+    OLLAMA_BASE_URL,
+    OLLAMA_MODEL,
+    REQUEST_TIMEOUT_SECONDS,
     SESSION_TTL_SECONDS,
     TEMPERATURE,
 )
@@ -36,56 +37,70 @@ _TOOL_CALL_TAG_RE = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", flags=
 
 # In-memory session store: { session_id: { "updated_at": float, "history": [...] } }
 _SESSIONS: Dict[str, Dict[str, Any]] = {}
-
-# Singleton llama-cpp-python instance + lock for thread-safe inference
-_llm: Optional[Llama] = None
-_llm_lock = threading.Lock()
+_model_ready = False
 
 
-def ensure_model_downloaded() -> Path:
-    """Ensure MODEL_FILENAME exists inside models/; download from Hugging Face if missing."""
+def _ollama_has_model(model_name: str) -> bool:
+    resp = httpx.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=5.0)
+    resp.raise_for_status()
+    models = resp.json().get("models", [])
+    target = model_name.lower()
+    for m in models:
+        name = (m.get("name") or "").lower()
+        if name == target or name == f"{target}:latest" or name.split(":")[0] == target:
+            return True
+    return False
+
+
+def ensure_model_ready() -> None:
+    """Ensure Ollama is reachable and OLLAMA_MODEL is available (imports local GGUF or pulls)."""
+    global _model_ready
+    if _model_ready:
+        return
+
+    try:
+        if _ollama_has_model(OLLAMA_MODEL):
+            print(f"[Ollama] Model '{OLLAMA_MODEL}' is ready.")
+            _model_ready = True
+            return
+    except Exception as exc:
+        raise RuntimeError(
+            f"Cannot reach Ollama at {OLLAMA_BASE_URL}. "
+            f"Make sure Ollama is installed and running. Details: {exc}"
+        ) from exc
+
+    # If OLLAMA_MODEL looks like an official Ollama tag (e.g. qwen3.5:4b), pull it directly
+    if ":" in OLLAMA_MODEL and not (MODELS_DIR / MODEL_FILENAME).exists():
+        print(f"[Ollama] Pulling '{OLLAMA_MODEL}' via Ollama...")
+        subprocess.run(["ollama", "pull", OLLAMA_MODEL], check=True)
+        _model_ready = True
+        return
+
+    # Otherwise ensure GGUF exists in models/ (download from Hugging Face if missing) and import it
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    model_path = MODELS_DIR / MODEL_FILENAME
+    gguf_path = MODELS_DIR / MODEL_FILENAME
+    if not gguf_path.exists():
+        print(f"[Model] '{MODEL_FILENAME}' not found in {MODELS_DIR}. Downloading from {MODEL_REPO_ID}...")
+        hf_hub_download(
+            repo_id=MODEL_REPO_ID,
+            filename=MODEL_FILENAME,
+            local_dir=str(MODELS_DIR),
+        )
 
-    if model_path.exists():
-        print(f"[Model] Found local model: {model_path}")
-        return model_path
+    modelfile_path = MODELS_DIR / f"Modelfile.{OLLAMA_MODEL.replace(':', '_')}"
+    modelfile_path.write_text(f"FROM {gguf_path.as_posix()}\n", encoding="utf-8")
 
-    print(f"[Model] '{MODEL_FILENAME}' not found in {MODELS_DIR}.")
-    print(f"[Model] Downloading from Hugging Face ({MODEL_REPO_ID})...")
-    downloaded_path = hf_hub_download(
-        repo_id=MODEL_REPO_ID,
-        filename=MODEL_FILENAME,
-        local_dir=str(MODELS_DIR),
+    print(f"[Ollama] Importing '{gguf_path.name}' into Ollama as '{OLLAMA_MODEL}'...")
+    subprocess.run(
+        ["ollama", "create", OLLAMA_MODEL, "-f", str(modelfile_path)],
+        check=True,
     )
-    print(f"[Model] Downloaded successfully to: {downloaded_path}")
-    return Path(downloaded_path)
+    print(f"[Ollama] Model '{OLLAMA_MODEL}' is ready.")
+    _model_ready = True
 
 
-def get_llm() -> Llama:
-    """Lazy-load (or return cached) Llama instance."""
-    global _llm
-    if _llm is None:
-        with _llm_lock:
-            if _llm is None:
-                model_path = ensure_model_downloaded()
-                print(
-                    f"[Model] Loading {model_path.name} "
-                    f"(n_ctx={N_CTX}, n_gpu_layers={N_GPU_LAYERS}, n_threads={N_THREADS})..."
-                )
-                _llm = Llama(
-                    model_path=str(model_path),
-                    n_ctx=N_CTX,
-                    n_gpu_layers=N_GPU_LAYERS,
-                    n_threads=N_THREADS,
-                    verbose=False,
-                )
-                print("[Model] Ready.")
-    return _llm
-
-
-def is_model_loaded() -> bool:
-    return _llm is not None
+def is_model_ready() -> bool:
+    return _model_ready
 
 
 def _prune_expired_sessions() -> None:
@@ -130,14 +145,14 @@ def _clean_reply(text: Optional[str]) -> str:
 
 
 def _extract_tool_calls(msg: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Extract OpenAI-format tool_calls, with fallback for raw Qwen <tool_call> tags."""
+    """Extract Ollama native tool_calls, with fallback for raw Qwen <tool_call> tags."""
     native_calls = msg.get("tool_calls") or []
     if native_calls:
         return native_calls
 
     content = msg.get("content") or ""
     parsed: List[Dict[str, Any]] = []
-    for idx, match in enumerate(_TOOL_CALL_TAG_RE.finditer(content)):
+    for match in _TOOL_CALL_TAG_RE.finditer(content):
         try:
             payload = json.loads(match.group(1))
             fn_name = payload.get("name")
@@ -145,14 +160,10 @@ def _extract_tool_calls(msg: Dict[str, Any]) -> List[Dict[str, Any]]:
             if fn_name:
                 parsed.append(
                     {
-                        "id": f"call_{idx}_{uuid.uuid4().hex[:8]}",
-                        "type": "function",
                         "function": {
                             "name": fn_name,
-                            "arguments": json.dumps(fn_args, ensure_ascii=False)
-                            if isinstance(fn_args, dict)
-                            else str(fn_args),
-                        },
+                            "arguments": fn_args if isinstance(fn_args, dict) else {},
+                        }
                     }
                 )
         except json.JSONDecodeError:
@@ -191,13 +202,9 @@ def chat(user_message: str, session_id: Optional[str] = None) -> Dict[str, Any]:
     sid = session_id or str(uuid.uuid4())
     user_message = user_message.strip()
 
-    llm = get_llm()
+    ensure_model_ready()
 
-    system_content = SYSTEM_PROMPT
-    if not ENABLE_THINKING:
-        system_content = f"{SYSTEM_PROMPT}\n/no_think"
-
-    messages: List[Dict[str, Any]] = [{"role": "system", "content": system_content}]
+    messages: List[Dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
     messages.extend(_get_history(sid))
     messages.append({"role": "user", "content": user_message})
 
@@ -205,18 +212,28 @@ def chat(user_message: str, session_id: Optional[str] = None) -> Dict[str, Any]:
     final_reply = ""
 
     for _ in range(MAX_TOOL_ROUNDS + 1):
-        with _llm_lock:
-            response = llm.create_chat_completion(
-                messages=messages,
-                tools=TOOL_SCHEMAS,
-                tool_choice="auto",
-                temperature=TEMPERATURE,
-                max_tokens=MAX_TOKENS,
-            )
+        payload: Dict[str, Any] = {
+            "model": OLLAMA_MODEL,
+            "messages": messages,
+            "tools": TOOL_SCHEMAS,
+            "stream": False,
+            "think": ENABLE_THINKING,
+            "options": {
+                "temperature": TEMPERATURE,
+                "num_ctx": N_CTX,
+                "num_predict": MAX_TOKENS,
+            },
+        }
 
-        msg = response["choices"][0]["message"]
+        resp = httpx.post(
+            f"{OLLAMA_BASE_URL}/api/chat",
+            json=payload,
+            timeout=REQUEST_TIMEOUT_SECONDS,
+        )
+        resp.raise_for_status()
+        msg = resp.json().get("message", {})
+
         tool_calls = _extract_tool_calls(msg)
-
         if not tool_calls:
             final_reply = _clean_reply(msg.get("content"))
             break
@@ -234,7 +251,7 @@ def chat(user_message: str, session_id: Optional[str] = None) -> Dict[str, Any]:
             fn_name = fn.get("name", "")
             tools_used.append(fn_name)
 
-            raw_args = fn.get("arguments", "{}")
+            raw_args = fn.get("arguments", {})
             if isinstance(raw_args, dict):
                 args = raw_args
             else:
@@ -247,7 +264,6 @@ def chat(user_message: str, session_id: Optional[str] = None) -> Dict[str, Any]:
             messages.append(
                 {
                     "role": "tool",
-                    "tool_call_id": tc.get("id", f"call_{fn_name}"),
                     "name": fn_name,
                     "content": tool_output,
                 }

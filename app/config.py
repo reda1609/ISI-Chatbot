@@ -7,7 +7,7 @@ load_dotenv(BASE_DIR / ".env")
 
 # Data, models & static paths
 DATA_DIR = BASE_DIR / "data"
-COURSES_FILE = DATA_DIR / "arabic_cleaned_data.json"
+COURSES_FILE = DATA_DIR / "courses.json"
 INSTITUTE_INFO_FILE = DATA_DIR / "institute_info.json"
 FAQS_FILE = DATA_DIR / "faqs.json"
 
@@ -16,20 +16,21 @@ WEB_DIR = BASE_DIR / "web"
 LOGS_DIR = BASE_DIR / "logs"
 CHAT_LOG_FILE = LOGS_DIR / "chats.jsonl"
 
-# Model settings (auto-downloads from Hugging Face if missing from models/)
+# Ollama server & model settings
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "isi-qwen3.5")
+MODEL_NAME = OLLAMA_MODEL
+
+# Local GGUF fallback / Hugging Face auto-download into models/
 MODEL_REPO_ID = os.getenv("MODEL_REPO_ID", "unsloth/Qwen3.5-4B-GGUF")
 MODEL_FILENAME = os.getenv("MODEL_FILENAME", "Qwen3.5-4B-Q4_K_M.gguf")
-MODEL_NAME = MODEL_FILENAME
 
-# llama-cpp-python runtime settings (tuned for 8GB RAM laptops)
+# Generation settings (tuned for 8GB RAM laptops)
 N_CTX = int(os.getenv("N_CTX", "4096"))
-N_GPU_LAYERS = int(os.getenv("N_GPU_LAYERS", "0"))  # 0 = CPU, -1 = all layers on GPU
-N_THREADS = int(os.getenv("N_THREADS", "4"))
-
-# Generation settings
 TEMPERATURE = float(os.getenv("TEMPERATURE", "0.3"))
 MAX_TOKENS = int(os.getenv("MAX_TOKENS", "768"))
 ENABLE_THINKING = os.getenv("ENABLE_THINKING", "false").strip().lower() == "true"
+REQUEST_TIMEOUT_SECONDS = float(os.getenv("REQUEST_TIMEOUT_SECONDS", "180"))
 
 # Agent & session limits
 MAX_TOOL_ROUNDS = int(os.getenv("MAX_TOOL_ROUNDS", "3"))
