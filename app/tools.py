@@ -28,7 +28,7 @@ SYNONYM_GROUPS: List[List[str]] = [
     ["web", "ويب", "مواقع", "frontend", "backend", "full stack", "fullstack", "html", "css", "javascript", "react", "node", "php", "laravel"],
     ["data", "بيانات", "تحليل بيانات", "data analysis", "data science", "علوم البيانات", "power bi", "باور بي اي"],
     ["ai", "ذكاء اصطناعي", "artificial intelligence", "machine learning", "تعلم الاله", "deep learning"],
-    ["excel", "اكسل", "اكسيل", "اوفيس", "office", "icdl", "word", "وورد"],
+    ["excel", "اكسل", "اكسيل", "اوفيس", "office", "icdl", "mos", "word", "وورد"],
     ["sql", "database", "قواعد بيانات", "oracle", "اوراكل", "erp"],
     ["kids", "اطفال", "للاطفال", "طفل", "ابني", "بنتي", "صغير"],
     ["robotics", "روبوت", "روبوتات", "arduino", "اردوينو"],
@@ -36,6 +36,10 @@ SYNONYM_GROUPS: List[List[str]] = [
     ["marketing", "تسويق", "ديجيتال ماركتنج", "digital marketing"],
     ["hardware", "صيانه", "هاردوير", "اجهزه"],
     ["programming", "برمجه", "تطوير", "برمجيات", "software", "developer", "كود"],
+    ["online", "اونلاين", "ون لاين", "اون لاين", "عن بعد", "حضور", "حضوري"],
+    ["شهاده", "شهادات", "معتمده", "معتمد", "اعتماد", "certificate", "certificates"],
+    ["محاضرات", "محاضره", "اسبوعيه", "اسبوع", "جدول", "مواعيد", "ايام", "schedule", "sessions", "lectures"],
+    ["لابتوب", "لاب توب", "كمبيوتر", "كومبيوتر", "جهاز", "اجهزه", "laptop", "pc"],
 ]
 
 TIER_LABELS = {
