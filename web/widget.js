@@ -113,6 +113,32 @@
       color: #1e293b;
       border: 1px solid #e2e8f0;
       border-bottom-left-radius: 4px;
+      white-space: normal;
+    }
+    .isi-msg.bot p {
+      margin: 0 0 8px;
+    }
+    .isi-msg.bot p:last-child {
+      margin-bottom: 0;
+    }
+    .isi-msg.bot ul,
+    .isi-msg.bot ol {
+      margin: 4px 0 8px;
+      padding-inline-start: 20px;
+    }
+    .isi-msg.bot li {
+      margin-bottom: 4px;
+    }
+    .isi-msg.bot a {
+      color: #0f3d2e;
+      text-decoration: underline;
+      word-break: break-all;
+    }
+    .isi-msg.bot code {
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 13px;
     }
     .isi-msg.status {
       color: #64748b;
@@ -202,11 +228,96 @@
   const closeEl = box.querySelector("#isi-chat-close");
   const resetEl = box.querySelector("#isi-chat-reset");
 
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatInline(text) {
+    let html = escapeHtml(text);
+    // Markdown links: [label](https://...)
+    html = html.replace(
+      /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+    );
+    // Bare URLs (not already inside an href="...")
+    html = html.replace(
+      /(^|[^"'>])(https?:\/\/[^\s<)]+)/g,
+      '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>'
+    );
+    // Inline code
+    html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+    // Bold (**text**)
+    html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    return html;
+  }
+
+  function renderMarkdown(md) {
+    const lines = md.replace(/\r\n/g, "\n").split("\n");
+    const out = [];
+    let listType = null; // "ul" | "ol" | null
+
+    function closeList() {
+      if (listType) {
+        out.push(`</${listType}>`);
+        listType = null;
+      }
+    }
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        closeList();
+        continue;
+      }
+
+      const ulMatch = line.match(/^[-*•]\s+(.*)$/);
+      if (ulMatch) {
+        if (listType !== "ul") {
+          closeList();
+          out.push("<ul>");
+          listType = "ul";
+        }
+        out.push(`<li>${formatInline(ulMatch[1])}</li>`);
+        continue;
+      }
+
+      const olMatch = line.match(/^\d+[.)]\s+(.*)$/);
+      if (olMatch) {
+        if (listType !== "ol") {
+          closeList();
+          out.push("<ol>");
+          listType = "ol";
+        }
+        out.push(`<li>${formatInline(olMatch[1])}</li>`);
+        continue;
+      }
+
+      closeList();
+      const headingMatch = line.match(/^#{1,4}\s+(.*)$/);
+      if (headingMatch) {
+        out.push(`<p><strong>${formatInline(headingMatch[1])}</strong></p>`);
+      } else {
+        out.push(`<p>${formatInline(line)}</p>`);
+      }
+    }
+
+    closeList();
+    return out.join("");
+  }
+
   function addMessage(text, role) {
     const div = document.createElement("div");
     div.className = "isi-msg " + role;
     div.setAttribute("dir", "auto");
-    div.textContent = text;
+    if (role === "bot") {
+      div.innerHTML = renderMarkdown(text);
+    } else {
+      div.textContent = text;
+    }
     messagesEl.appendChild(div);
     messagesEl.scrollTop = messagesEl.scrollHeight;
     return div;
@@ -249,6 +360,7 @@
     botEl.classList.add("status");
 
     let receivedAnyToken = false;
+    let rawReply = "";
 
     try {
       const res = await fetch(`${API_BASE}/chat/stream`, {
@@ -279,6 +391,7 @@
 
           if (evt.type === "clear") {
             receivedAnyToken = false;
+            rawReply = "";
             botEl.classList.add("status");
             botEl.textContent = "";
           } else if (evt.type === "status" && !receivedAnyToken) {
@@ -288,9 +401,9 @@
             if (!receivedAnyToken) {
               receivedAnyToken = true;
               botEl.classList.remove("status");
-              botEl.textContent = "";
             }
-            botEl.textContent += evt.text;
+            rawReply += evt.text;
+            botEl.innerHTML = renderMarkdown(rawReply);
           } else if (evt.type === "done" && evt.session_id) {
             sessionId = evt.session_id;
             localStorage.setItem(STORAGE_KEY, sessionId);
