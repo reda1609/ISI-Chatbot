@@ -41,16 +41,30 @@ _ARABIC_CHAR_RE = re.compile(r"[\u0600-\u06FF]")
 _LATIN_CHAR_RE = re.compile(r"[A-Za-z]")
 
 
+def _is_english_only(text: str) -> bool:
+    return bool(_LATIN_CHAR_RE.search(text) and not _ARABIC_CHAR_RE.search(text))
+
+
 def _system_prompt_for_message(user_message: str) -> str:
     """Enforce 100% English replies when the user writes purely in English (even after Arabic tool JSON)."""
-    if _LATIN_CHAR_RE.search(user_message) and not _ARABIC_CHAR_RE.search(user_message):
+    if _is_english_only(user_message):
         return (
             f"{SYSTEM_PROMPT}\n"
             "CRITICAL OVERRIDE FOR THIS TURN: The user's message is in English. "
             "You MUST reply 100% in English (translate Arabic tool results to English, "
-            "except keep the fixed office name 'مكتب الدورات المسائية' untranslated)."
+            "except keep 'مكتب الدورات المسائية (Maktab El-Dawrat El-Masa'eya)' untranslated)."
         )
     return SYSTEM_PROMPT
+
+
+def _format_user_turn(user_message: str) -> str:
+    """Attach a lightweight English-only reminder right on the user turn so mid-chat switches stick."""
+    if _is_english_only(user_message):
+        return (
+            f"{user_message}\n\n"
+            "[Reply 100% in English. Keep 'مكتب الدورات المسائية (Maktab El-Dawrat El-Masa'eya)' untranslated if mentioned.]"
+        )
+    return user_message
 
 _TOOL_STATUS_AR = {
     "list_domains": "جاري عرض المجالات المتاحة في المعهد...",
@@ -477,7 +491,7 @@ async def chat_stream_async(
         {"role": "system", "content": _system_prompt_for_message(user_message)}
     ]
     messages.extend(_get_history(sid))
-    messages.append({"role": "user", "content": user_message})
+    messages.append({"role": "user", "content": _format_user_turn(user_message)})
 
     tools_used: List[str] = []
     final_reply = ""
@@ -575,7 +589,7 @@ def chat_stream(user_message: str, session_id: Optional[str] = None) -> Iterator
         {"role": "system", "content": _system_prompt_for_message(user_message)}
     ]
     messages.extend(_get_history(sid))
-    messages.append({"role": "user", "content": user_message})
+    messages.append({"role": "user", "content": _format_user_turn(user_message)})
 
     tools_used: List[str] = []
     final_reply = ""
