@@ -18,13 +18,13 @@ CHAT_LOG_FILE = LOGS_DIR / "chats.jsonl"
 
 # Ollama server & model settings
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "isi-qwen3.5")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:9b")
 OLLAMA_KEEP_ALIVE = os.getenv("OLLAMA_KEEP_ALIVE", "30m")
 MODEL_NAME = OLLAMA_MODEL
 
-# Local GGUF fallback / Hugging Face auto-download into models/
-MODEL_REPO_ID = os.getenv("MODEL_REPO_ID", "unsloth/Qwen3.5-4B-GGUF")
-MODEL_FILENAME = os.getenv("MODEL_FILENAME", "Qwen3.5-4B-Q4_K_M.gguf")
+# Optional local GGUF / Hugging Face fallback into models/
+MODEL_REPO_ID = os.getenv("MODEL_REPO_ID", "unsloth/Qwen3.5-9B-GGUF")
+MODEL_FILENAME = os.getenv("MODEL_FILENAME", "Qwen3.5-9B-Q4_K_M.gguf")
 
 # Generation settings
 N_CTX = int(os.getenv("N_CTX", "8192"))

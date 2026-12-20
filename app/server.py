@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.agent import (
-    chat,
+    chat_async,
     chat_stream_async,
     ensure_model_ready,
     is_model_preloaded,
@@ -72,9 +72,9 @@ def health():
 
 
 @app.post("/chat", response_model=ChatResponse)
-def chat_endpoint(req: ChatRequest):
+async def chat_endpoint(req: ChatRequest):
     try:
-        return chat(req.message, req.session_id)
+        return await chat_async(req.message, req.session_id)
     except Exception as exc:
         raise HTTPException(
             status_code=503,

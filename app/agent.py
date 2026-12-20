@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import re
@@ -7,7 +8,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, AsyncIterator, Dict, Iterator, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional
 
 import httpx
 from huggingface_hub import hf_hub_download
@@ -236,7 +237,7 @@ def ensure_model_ready(preload: bool = False) -> None:
     if not _model_ready:
         ollama_exe = _find_ollama_exe()
 
-        # If OLLAMA_MODEL looks like an official Ollama tag (e.g. qwen3.5:4b), pull it directly
+        # If OLLAMA_MODEL looks like an official Ollama tag (e.g. qwen3.5:9b), pull it directly
         if ":" in OLLAMA_MODEL and not (MODELS_DIR / MODEL_FILENAME).exists():
             print(f"[Ollama] Pulling '{OLLAMA_MODEL}' via Ollama...")
             subprocess.run([ollama_exe, "pull", OLLAMA_MODEL], check=True)
@@ -577,109 +578,11 @@ async def chat_stream_async(
     }
 
 
-def chat_stream(user_message: str, session_id: Optional[str] = None) -> Iterator[Dict[str, Any]]:
-    """Sync streaming generator (kept for CLI/eval use)."""
-    start = time.perf_counter()
-    sid = session_id or str(uuid.uuid4())
-    user_message = user_message.strip()
-
-    ensure_model_ready(preload=False)
-
-    messages: List[Dict[str, Any]] = [
-        {"role": "system", "content": _system_prompt_for_message(user_message)}
-    ]
-    messages.extend(_get_history(sid))
-    messages.append({"role": "user", "content": _format_user_turn(user_message)})
-
-    tools_used: List[str] = []
-    final_reply = ""
-
-    yield {"type": "status", "text": "جاري قراءة سؤالك..."}
-
-    for _ in range(MAX_TOOL_ROUNDS + 1):
-        payload = _build_ollama_payload(messages, stream=True)
-        round_content_parts: List[str] = []
-        round_tool_calls: List[Dict[str, Any]] = []
-        tag_filter = _LiveTagFilter()
-
-        with httpx.stream(
-            "POST",
-            f"{OLLAMA_BASE_URL}/api/chat",
-            json=payload,
-            timeout=REQUEST_TIMEOUT_SECONDS,
-        ) as resp:
-            resp.raise_for_status()
-            for line in resp.iter_lines():
-                if not line:
-                    continue
-                chunk = json.loads(line)
-                msg = chunk.get("message") or {}
-
-                if msg.get("tool_calls"):
-                    round_tool_calls.extend(msg["tool_calls"])
-
-                delta = msg.get("content") or ""
-                if not delta:
-                    continue
-
-                round_content_parts.append(delta)
-                if not round_tool_calls:
-                    visible = tag_filter.feed(delta)
-                    if visible:
-                        yield {"type": "token", "text": visible}
-
-        raw_content = "".join(round_content_parts)
-        parsed_calls = _extract_tool_calls(
-            {"content": raw_content, "tool_calls": round_tool_calls}
-        )
-
-        if parsed_calls:
-            first_tool = parsed_calls[0].get("function", {}).get("name", "")
-            status_text = _TOOL_STATUS_AR.get(first_tool, "جاري البحث في بيانات المعهد...")
-            yield {"type": "clear"}
-            yield {"type": "status", "text": status_text}
-
-            messages.append(
-                {
-                    "role": "assistant",
-                    "content": raw_content,
-                    "tool_calls": parsed_calls,
-                }
-            )
-            _execute_tool_calls(parsed_calls, messages, tools_used)
-            yield {"type": "status", "text": "جاري صياغة الإجابة..."}
-            continue
-
-        tail = tag_filter.flush()
-        if tail:
-            yield {"type": "token", "text": tail}
-        final_reply = _clean_reply(raw_content)
-        break
-
-    if not final_reply:
-        final_reply = (
-            "عذراً، حدث خطأ مؤقت أثناء تجهيز الإجابة. "
-            "يمكنك إعادة صياغة سؤالك أو التواصل مع مكتب الحجز على: 02 22601406 / 02 24040059."
-        )
-        yield {"type": "token", "text": final_reply}
-
-    _save_turn(sid, user_message, final_reply)
-    latency_ms = int((time.perf_counter() - start) * 1000)
-    _log_chat(sid, user_message, final_reply, tools_used, latency_ms)
-
-    yield {
-        "type": "done",
-        "session_id": sid,
-        "tools_used": tools_used,
-        "latency_ms": latency_ms,
-    }
-
-
-def chat(user_message: str, session_id: Optional[str] = None) -> Dict[str, Any]:
-    """Non-streaming wrapper (used by /chat endpoint and eval/run_eval.py)."""
+async def chat_async(user_message: str, session_id: Optional[str] = None) -> Dict[str, Any]:
+    """Async non-streaming wrapper (used by /chat endpoint)."""
     tokens: List[str] = []
     done_meta: Dict[str, Any] = {}
-    for event in chat_stream(user_message, session_id):
+    async for event in chat_stream_async(user_message, session_id):
         if event["type"] == "clear":
             tokens.clear()
         elif event["type"] == "token":
@@ -693,3 +596,8 @@ def chat(user_message: str, session_id: Optional[str] = None) -> Dict[str, Any]:
         "tools_used": done_meta.get("tools_used", []),
         "latency_ms": done_meta.get("latency_ms", 0),
     }
+
+
+def chat(user_message: str, session_id: Optional[str] = None) -> Dict[str, Any]:
+    """Sync wrapper (used by eval/run_eval.py and CLI scripts)."""
+    return asyncio.run(chat_async(user_message, session_id))
