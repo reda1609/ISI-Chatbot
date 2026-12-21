@@ -226,7 +226,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
                     "course_ids": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "قائمة من 1 إلى 3 معرفات دورات (INTERNAL_ID) أو أسماء الدورات.",
+                        "description": "قائمة من 1 إلى 3 أسماء دورات (أو معرفاتها) كما وردت في الكتالوج.",
                     },
                     "include_modules": {
                         "type": "boolean",
