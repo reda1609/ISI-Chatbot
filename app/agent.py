@@ -68,8 +68,6 @@ def _format_user_turn(user_message: str) -> str:
     return user_message
 
 _TOOL_STATUS_AR = {
-    "list_domains": "جاري عرض المجالات المتاحة في المعهد...",
-    "search_courses": "جاري البحث في الدورات والأسعار...",
     "get_course_details": "جاري مراجعة تفاصيل ومنهج الدورة...",
     "get_institute_info": "جاري مراجعة بيانات المعهد والأسئلة الشائعة...",
 }

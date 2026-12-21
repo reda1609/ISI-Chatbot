@@ -2,17 +2,16 @@
 
 A lightweight, 100% local AI QA and course-advising agent for the **Military Information Systems Institute (ISI)** in Cairo (`isi.com.eg`).
 
-Built with **Ollama (`qwen3.5:9b`)** + **FastAPI** + **4 lean Python tools** + **live token-streaming Markdown chat widget**—zero C++ compilation, no Vector DB, no LangChain, and no MCP overhead.
+Built with **Ollama (`qwen3.5:9b`)** + **FastAPI** + **full in-context 54-course catalog** + **2 focused Python tools** + **live token-streaming Markdown chat widget**—zero C++ compilation, no Vector DB, no LangChain, and no MCP overhead.
 
 ---
 
 ## Features
-* **Multilingual & Egyptian code-switching:** Naturally handles Egyptian Arabic, Modern Standard Arabic, Full English, and mixed Arabic/English technical terms.
-* **4 lean Python tools (`app/tools.py`):**
-  1. `list_domains` — Compact overview of all 23 domains / 54 courses.
-  2. `search_courses` — Arabic/English normalized search with bilingual synonyms, budget/level/kids filters, and exact 4-tier pricing labels (`مدنيون`, `ضباط شرطة`, `أسر ضباط القوات المسلحة`, `ضباط القوات المسلحة`, plus fixed-price detection).
-  3. `get_course_details` — Full syllabus (`modules`), prerequisites, skills, and side-by-side comparison for up to 3 courses (internal `data_quality_note` fields stripped automatically).
-  4. `get_institute_info` — Unified lookup for `institute_info.json` and scalable `faqs.json`.
+* **Multilingual & Egyptian code-switching:** Naturally handles Egyptian Arabic, Modern Standard Arabic, Full English, Franco-Arabic (Arabizi), and mixed Arabic/English technical terms.
+* **Full 54-course catalog in cached system context + 2 focused tools (`app/tools.py`):**
+  * All 54 courses (titles, domains, levels, hours, prerequisites, and exact 4-tier prices) are dynamically loaded into the KV-cached system prompt—giving `qwen3.5:9b` full semantic visibility for cross-domain advising, budget filtering, comparisons, and multi-course calculations in **1 single LLM call** with zero keyword-search misses.
+  1. `get_course_details` — On-demand full syllabus (`modules`), `skills_taught`, and `target_audience` for 1–3 courses (internal `data_quality_note` fields stripped automatically).
+  2. `get_institute_info` — Unified lookup for booking steps/documents (`institute_info.json`) and scalable `faqs.json`.
 * **Grounded & zero-hallucination:** Verified institute facts and core policies (address, phones, WhatsApp, website, Facebook, hours, onsite-only delivery, lab PCs, accreditation) are dynamically loaded into the system prompt from `data/`.
 * **Live streaming & Markdown UI:** Streams live Arabic status updates (*"جاري البحث في الدورات والأسعار..."*) followed by token-by-token Markdown-rendered replies (bold, lists, clickable links) via `POST /chat/stream`.
 * **Auto-start & model preloading:** Automatically starts `ollama serve` if not running, pulls/imports `qwen3.5:9b`, and preloads it into memory on server startup (`OLLAMA_KEEP_ALIVE=30m`).
@@ -30,7 +29,7 @@ ISI-Chatbot/
 ├── app/
 │   ├── config.py                  # Settings & paths (.env)
 │   ├── prompt.py                  # Dynamic system prompt & anti-hallucination guardrails
-│   ├── tools.py                   # 4 smart tools + Arabic/English normalization & synonyms
+│   ├── tools.py                   # 2 focused tools (get_course_details, get_institute_info)
 │   ├── agent.py                   # Ollama auto-start/preload + async streaming tool loop + session memory
 │   └── server.py                  # FastAPI API (/chat, /chat/stream, /reset, /health)
 ├── web/
@@ -62,7 +61,7 @@ pip install -r requirements.txt
 ```powershell
 Copy-Item .env.example .env
 ```
-Default model is **`qwen3.5:9b`** (`N_CTX=8192`, `MAX_TOKENS=600`, `TEMPERATURE=0.1`, `ENABLE_THINKING=false`).
+Default model is **`qwen3.5:9b`** (`N_CTX=16384`, `MAX_TOKENS=700`, `TEMPERATURE=0.1`, `ENABLE_THINKING=false`).
 On startup, the server automatically starts Ollama if needed, pulls `qwen3.5:9b` if not already present (or imports a local `.gguf` from `models/`), and preloads it into memory.
 
 ### 4. Run the Server

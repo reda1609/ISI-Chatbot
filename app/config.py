@@ -26,16 +26,16 @@ MODEL_NAME = OLLAMA_MODEL
 MODEL_REPO_ID = os.getenv("MODEL_REPO_ID", "unsloth/Qwen3.5-9B-GGUF")
 MODEL_FILENAME = os.getenv("MODEL_FILENAME", "Qwen3.5-9B-Q4_K_M.gguf")
 
-# Generation settings
-N_CTX = int(os.getenv("N_CTX", "8192"))
+# Generation settings (tuned for 8GB+ VRAM GPU)
+N_CTX = int(os.getenv("N_CTX", "16384"))
 TEMPERATURE = float(os.getenv("TEMPERATURE", "0.1"))
-MAX_TOKENS = int(os.getenv("MAX_TOKENS", "600"))
+MAX_TOKENS = int(os.getenv("MAX_TOKENS", "700"))
 ENABLE_THINKING = os.getenv("ENABLE_THINKING", "false").strip().lower() == "true"
 REQUEST_TIMEOUT_SECONDS = float(os.getenv("REQUEST_TIMEOUT_SECONDS", "180"))
 
 # Agent & session limits
 MAX_TOOL_ROUNDS = int(os.getenv("MAX_TOOL_ROUNDS", "3"))
-MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "8"))
+MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "10"))
 SESSION_TTL_SECONDS = int(os.getenv("SESSION_TTL_SECONDS", "1800"))
 
 # FastAPI server
